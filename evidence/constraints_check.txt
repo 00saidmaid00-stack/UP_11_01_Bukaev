@@ -1,0 +1,93 @@
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -e -f tests/01_constraints_check.sql
+==================================================================
+SET search_path TO service_center;
+SET
+SELECT (SELECT COUNT(*) FROM clients) AS clients, (SELECT COUNT(*) FROM devices) AS devices,
+       (SELECT COUNT(*) FROM orders)  AS orders,  (SELECT COUNT(*) FROM order_items) AS items;
+ clients | devices | orders | items 
+---------+---------+--------+-------
+      20 |      30 |     50 |   100
+(1 row)
+
+INSERT INTO devices (client_id, device_type, brand_model, serial_number)
+VALUES (999999, 'Смартфон', 'Проверка FK', 'CHK-FK-1');
+psql:tests/01_constraints_check.sql:20: ERROR:  insert or update on table "devices" violates foreign key constraint "fk_devices_client"
+DETAIL:  Key (client_id)=(999999) is not present in table "clients".
+INSERT INTO orders (device_id, employee_id, status) VALUES (999999, 1, 'принят');
+psql:tests/01_constraints_check.sql:22: ERROR:  insert or update on table "orders" violates foreign key constraint "fk_orders_device"
+DETAIL:  Key (device_id)=(999999) is not present in table "devices".
+INSERT INTO orders (device_id, employee_id, status) VALUES (1, 999999, 'принят');
+psql:tests/01_constraints_check.sql:24: ERROR:  insert or update on table "orders" violates foreign key constraint "fk_orders_employee"
+DETAIL:  Key (employee_id)=(999999) is not present in table "employees".
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price) VALUES (999999, 1, 1, 500);
+psql:tests/01_constraints_check.sql:26: ERROR:  insert or update on table "order_items" violates foreign key constraint "fk_order_items_order"
+DETAIL:  Key (order_id)=(999999) is not present in table "orders".
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price) VALUES (1, 999999, 1, 500);
+psql:tests/01_constraints_check.sql:28: ERROR:  insert or update on table "order_items" violates foreign key constraint "fk_order_items_service"
+DETAIL:  Key (service_id)=(999999) is not present in table "services".
+INSERT INTO clients (full_name, phone)
+SELECT 'Дубликат телефона', phone FROM clients WHERE client_id = 1;
+psql:tests/01_constraints_check.sql:33: ERROR:  duplicate key value violates unique constraint "uq_clients_phone"
+DETAIL:  Key (phone)=(+79224513276) already exists.
+INSERT INTO devices (client_id, device_type, brand_model, serial_number)
+SELECT 1, 'Смартфон', 'Дубликат', serial_number FROM devices WHERE device_id = 1;
+psql:tests/01_constraints_check.sql:36: ERROR:  duplicate key value violates unique constraint "uq_devices_serial"
+DETAIL:  Key (serial_number)=(R58T41AB01) already exists.
+INSERT INTO services (name, current_price) VALUES ('Диагностика', 100);
+psql:tests/01_constraints_check.sql:38: ERROR:  duplicate key value violates unique constraint "uq_services_name"
+DETAIL:  Key (name)=(Диагностика) already exists.
+INSERT INTO orders (device_id, employee_id, status) VALUES (1, 1, 'потерян');
+psql:tests/01_constraints_check.sql:40: ERROR:  new row for relation "orders" violates check constraint "chk_orders_status"
+DETAIL:  Failing row contains (54, 1, 1, 2026-12-08, null, null, потерян).
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price) VALUES (1, 1, 0, 500);
+psql:tests/01_constraints_check.sql:42: ERROR:  new row for relation "order_items" violates check constraint "chk_order_items_quantity"
+DETAIL:  Failing row contains (105, 1, 1, 0, 500.00).
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price) VALUES (1, 1, 1, -1);
+psql:tests/01_constraints_check.sql:44: ERROR:  new row for relation "order_items" violates check constraint "chk_order_items_price"
+DETAIL:  Failing row contains (106, 1, 1, 1, -1.00).
+UPDATE services SET current_price = -100 WHERE service_id = 1;
+psql:tests/01_constraints_check.sql:46: ERROR:  new row for relation "services" violates check constraint "chk_services_price"
+DETAIL:  Failing row contains (1, Диагностика, -100.00).
+UPDATE orders SET status = 'завершён', actual_end_date = NULL WHERE order_id = 50;
+psql:tests/01_constraints_check.sql:48: ERROR:  new row for relation "orders" violates check constraint "chk_orders_completed"
+DETAIL:  Failing row contains (50, 5, 3, 2026-12-06, null, null, завершён).
+UPDATE orders SET actual_end_date = accepted_date WHERE order_id = 50;
+psql:tests/01_constraints_check.sql:50: ERROR:  new row for relation "orders" violates check constraint "chk_orders_completed"
+DETAIL:  Failing row contains (50, 5, 3, 2026-12-06, null, 2026-12-06, принят).
+UPDATE orders SET planned_end_date = accepted_date - 1 WHERE order_id = 49;
+psql:tests/01_constraints_check.sql:52: ERROR:  new row for relation "orders" violates check constraint "chk_orders_planned_date"
+DETAIL:  Failing row contains (49, 3, 2, 2026-12-05, 2026-12-04, null, выполняется).
+INSERT INTO clients (full_name, phone) VALUES (NULL, '+70000000099');
+psql:tests/01_constraints_check.sql:54: ERROR:  null value in column "full_name" of relation "clients" violates not-null constraint
+DETAIL:  Failing row contains (23, null, +70000000099).
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price) VALUES (1, 1, 1, NULL);
+psql:tests/01_constraints_check.sql:56: ERROR:  null value in column "fixed_price" of relation "order_items" violates not-null constraint
+DETAIL:  Failing row contains (107, 1, 1, 1, null).
+DELETE FROM clients WHERE client_id = 1;
+psql:tests/01_constraints_check.sql:60: ERROR:  update or delete on table "devices" violates foreign key constraint "fk_orders_device" on table "orders"
+DETAIL:  Key (device_id)=(1) is still referenced from table "orders".
+DELETE FROM employees WHERE employee_id = 1;
+psql:tests/01_constraints_check.sql:62: ERROR:  update or delete on table "employees" violates foreign key constraint "fk_orders_employee" on table "orders"
+DETAIL:  Key (employee_id)=(1) is still referenced from table "orders".
+DELETE FROM services WHERE service_id = 1;
+psql:tests/01_constraints_check.sql:64: ERROR:  update or delete on table "services" violates foreign key constraint "fk_order_items_service" on table "order_items"
+DETAIL:  Key (service_id)=(1) is still referenced from table "order_items".
+BEGIN;
+BEGIN
+INSERT INTO orders (device_id, employee_id, status) VALUES (1, 1, 'принят');
+INSERT 0 1
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price)
+VALUES (currval(pg_get_serial_sequence('service_center.orders', 'order_id')), 999999, 1, 500);
+psql:tests/01_constraints_check.sql:72: ERROR:  insert or update on table "order_items" violates foreign key constraint "fk_order_items_service"
+DETAIL:  Key (service_id)=(999999) is not present in table "services".
+ROLLBACK;
+ROLLBACK
+SELECT (SELECT COUNT(*) FROM clients) AS clients, (SELECT COUNT(*) FROM devices) AS devices,
+       (SELECT COUNT(*) FROM orders)  AS orders,  (SELECT COUNT(*) FROM order_items) AS items;
+ clients | devices | orders | items 
+---------+---------+--------+-------
+      20 |      30 |     50 |   100
+(1 row)
+

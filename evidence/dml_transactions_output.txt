@@ -1,0 +1,109 @@
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -e -f sql/05_dml_transactions.sql
+==================================================================
+SET search_path TO service_center;
+SET
+BEGIN;
+BEGIN
+INSERT INTO clients (full_name, phone)
+VALUES ('Тестов Тест Тестович (D01)', '+70000000001');
+INSERT 0 1
+INSERT INTO devices (client_id, device_type, brand_model, serial_number)
+SELECT client_id, 'Смартфон', 'Тестовая модель D01', 'TEST-D01-0001'
+FROM clients
+WHERE phone = '+70000000001';
+INSERT 0 1
+INSERT INTO orders (device_id, employee_id, planned_end_date, status)
+SELECT d.device_id, 2, CURRENT_DATE + 7, 'принят'   -- accepted_date = CURRENT_DATE по умолчанию
+FROM devices AS d
+WHERE d.serial_number = 'TEST-D01-0001';
+INSERT 0 1
+INSERT INTO order_items (order_id, service_id, quantity, fixed_price)
+SELECT o.order_id, s.service_id, 1, s.current_price
+FROM orders   AS o
+JOIN devices  AS d ON d.device_id = o.device_id
+JOIN services AS s ON s.name IN ('Диагностика', 'Замена аккумулятора')
+WHERE d.serial_number = 'TEST-D01-0001';
+INSERT 0 2
+COMMIT;
+COMMIT
+SELECT o.order_id, o.accepted_date, o.planned_end_date, o.status,
+       COUNT(oi.order_item_id)           AS items_count,
+       SUM(oi.quantity * oi.fixed_price) AS order_total
+FROM orders AS o
+JOIN devices AS d ON d.device_id = o.device_id
+LEFT JOIN order_items AS oi ON oi.order_id = o.order_id
+WHERE d.serial_number = 'TEST-D01-0001'
+GROUP BY o.order_id;
+ order_id | accepted_date | planned_end_date | status | items_count | order_total 
+----------+---------------+------------------+--------+-------------+-------------
+       51 | 2026-12-08    | 2026-12-15       | принят |           2 |     2700.00
+(1 row)
+
+BEGIN;
+BEGIN
+UPDATE orders AS o
+SET status          = 'завершён',
+    actual_end_date = CURRENT_DATE
+FROM devices AS d
+WHERE d.device_id = o.device_id
+  AND d.serial_number = 'TEST-D01-0001';
+UPDATE 1
+COMMIT;
+COMMIT
+SELECT o.order_id, o.status, o.accepted_date, o.actual_end_date
+FROM orders AS o
+JOIN devices AS d ON d.device_id = o.device_id
+WHERE d.serial_number = 'TEST-D01-0001';
+ order_id |  status  | accepted_date | actual_end_date 
+----------+----------+---------------+-----------------
+       51 | завершён | 2026-12-08    | 2026-12-08
+(1 row)
+
+BEGIN;
+BEGIN
+DELETE FROM orders AS o
+USING devices AS d
+WHERE d.device_id = o.device_id
+  AND d.serial_number = 'TEST-D01-0001';
+DELETE 1
+DELETE FROM clients
+WHERE phone = '+70000000001';
+DELETE 1
+COMMIT;
+COMMIT
+SELECT (SELECT COUNT(*) FROM clients WHERE phone = '+70000000001')            AS test_clients,
+       (SELECT COUNT(*) FROM devices WHERE serial_number = 'TEST-D01-0001')   AS test_devices,
+       (SELECT COUNT(*) FROM orders)                                          AS orders_total,
+       (SELECT COUNT(*) FROM order_items)                                     AS items_total;
+ test_clients | test_devices | orders_total | items_total 
+--------------+--------------+--------------+-------------
+            0 |            0 |           50 |         100
+(1 row)
+
+SELECT SUM(current_price) AS price_sum_before FROM services;
+ price_sum_before 
+------------------
+         26500.00
+(1 row)
+
+BEGIN;
+BEGIN
+UPDATE services
+SET current_price = ROUND(current_price * 1.10, 2);
+UPDATE 10
+SELECT SUM(current_price) AS price_sum_inside_transaction FROM services;
+ price_sum_inside_transaction 
+------------------------------
+                     29150.00
+(1 row)
+
+ROLLBACK;
+ROLLBACK
+SELECT SUM(current_price) AS price_sum_after_rollback FROM services;
+ price_sum_after_rollback 
+--------------------------
+                 26500.00
+(1 row)
+

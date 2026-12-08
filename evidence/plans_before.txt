@@ -1,0 +1,72 @@
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f tests/explain_queries.sql
+==================================================================
+SET
+ANALYZE
+                                                                 version                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+(1 row)
+
+ indexname 
+-----------
+(0 rows)
+
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=268.93..268.95 rows=5 width=36) (actual time=1.601..1.611 rows=115 loops=1)
+   Sort Key: accepted_date, order_id
+   Sort Method: quicksort  Memory: 32kB
+   Buffers: shared hit=93
+   ->  Seq Scan on orders o  (cost=0.00..268.88 rows=5 width=36) (actual time=0.014..1.548 rows=115 loops=1)
+         Filter: (((status)::text = ANY ('{принят,выполняется}'::text[])) AND (accepted_date >= '2026-11-01'::date) AND (accepted_date <= '2026-11-30'::date))
+         Rows Removed by Filter: 9935
+         Buffers: shared hit=93
+ Planning:
+   Buffers: shared hit=104
+ Planning Time: 0.265 ms
+ Execution Time: 1.634 ms
+(12 rows)
+
+ rows_q1 |           checksum_q1            
+---------+----------------------------------
+     115 | 02f8a92fb63c2eb0a11ed091dc242671
+(1 row)
+
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=633.78..633.91 rows=50 width=40) (actual time=5.274..5.280 rows=49 loops=1)
+   Sort Key: o.accepted_date, o.order_id
+   Sort Method: quicksort  Memory: 26kB
+   Buffers: shared hit=222
+   ->  GroupAggregate  (cost=630.49..632.37 rows=50 width=40) (actual time=5.171..5.257 rows=49 loops=1)
+         Group Key: o.order_id
+         Buffers: shared hit=222
+         ->  Sort  (cost=630.49..630.74 rows=100 width=17) (actual time=5.157..5.167 rows=105 loops=1)
+               Sort Key: o.order_id
+               Sort Method: quicksort  Memory: 29kB
+               Buffers: shared hit=222
+               ->  Hash Join  (cost=244.38..627.17 rows=100 width=17) (actual time=1.040..5.092 rows=105 loops=1)
+                     Hash Cond: (oi.order_id = o.order_id)
+                     Buffers: shared hit=222
+                     ->  Seq Scan on order_items oi  (cost=0.00..330.01 rows=20101 width=13) (actual time=0.006..2.015 rows=20101 loops=1)
+                           Buffers: shared hit=129
+                     ->  Hash  (cost=243.75..243.75 rows=50 width=8) (actual time=0.906..0.907 rows=49 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                           Buffers: shared hit=93
+                           ->  Seq Scan on orders o  (cost=0.00..243.75 rows=50 width=8) (actual time=0.029..0.887 rows=49 loops=1)
+                                 Filter: ((accepted_date >= '2025-03-01'::date) AND (accepted_date <= '2025-03-07'::date))
+                                 Rows Removed by Filter: 10001
+                                 Buffers: shared hit=93
+ Planning:
+   Buffers: shared hit=42
+ Planning Time: 0.217 ms
+ Execution Time: 5.309 ms
+(27 rows)
+
+ rows_q2 |           checksum_q2            
+---------+----------------------------------
+      49 | 437c6620f069d98ed7c627e7d784d28e
+(1 row)
+

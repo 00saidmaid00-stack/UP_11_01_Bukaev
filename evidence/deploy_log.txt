@@ -1,0 +1,142 @@
+Журнал развёртывания УП 11.01 (Букаев С.Ю.) — 08.12.2026 22:25 UTC+5
+PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d postgres -v ON_ERROR_STOP=1 -f sql/01_create_database.sql
+==================================================================
+CREATE DATABASE
+COMMENT
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f sql/02_schema.sql
+==================================================================
+BEGIN
+CREATE SCHEMA
+COMMENT
+SET
+CREATE TABLE
+COMMENT
+COMMENT
+COMMENT
+CREATE TABLE
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+CREATE TABLE
+COMMENT
+COMMENT
+CREATE TABLE
+COMMENT
+COMMENT
+CREATE TABLE
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+COMMENT
+CREATE TABLE
+COMMENT
+COMMENT
+COMMIT
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f sql/03_seed.sql
+==================================================================
+BEGIN
+SET
+INSERT 0 20
+INSERT 0 30
+INSERT 0 5
+INSERT 0 10
+INSERT 0 50
+INSERT 0 100
+COMMIT
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f sql/06_benchmark_data.sql
+==================================================================
+BEGIN
+SET
+INSERT 0 2000
+INSERT 0 3000
+INSERT 0 10000
+INSERT 0 20001
+COMMIT
+ANALYZE
+ table_name  | rows  
+-------------+-------
+ clients     |  2020
+ devices     |  3030
+ employees   |     5
+ services    |    10
+ orders      | 10050
+ order_items | 20101
+(6 rows)
+
+   status    | orders | first_date | last_date  
+-------------+--------+------------+------------
+ выполняется |    116 | 2026-10-01 | 2026-12-05
+ завершён    |   9224 | 2023-01-01 | 2026-12-01
+ отменён     |    593 | 2023-01-04 | 2026-12-01
+ принят      |    117 | 2026-10-01 | 2026-12-06
+(4 rows)
+
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f sql/07_indexes.sql
+==================================================================
+SET
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+  tablename  |            indexname            |                                                 indexdef                                                  
+-------------+---------------------------------+-----------------------------------------------------------------------------------------------------------
+ order_items | idx_order_items_order_id        | CREATE INDEX idx_order_items_order_id ON service_center.order_items USING btree (order_id)
+ orders      | idx_orders_accepted_date        | CREATE INDEX idx_orders_accepted_date ON service_center.orders USING btree (accepted_date)
+ orders      | idx_orders_status_accepted_date | CREATE INDEX idx_orders_status_accepted_date ON service_center.orders USING btree (status, accepted_date)
+(3 rows)
+
+
+==================================================================
+$ psql -h localhost -U bukaev_admin -d service_center_bukaev -v ON_ERROR_STOP=1 -f sql/08_roles.sql
+==================================================================
+SET
+CREATE ROLE
+CREATE ROLE
+COMMENT
+COMMENT
+REVOKE
+REVOKE
+REVOKE
+REVOKE
+REVOKE
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+     rolname     | rolsuper | rolcreatedb | rolcreaterole | rolinherit | rolcanlogin | rolreplication | rolbypassrls 
+-----------------+----------+-------------+---------------+------------+-------------+----------------+--------------
+ bukaev_observer | f        | f           | f             | f          | t           | f              | f
+ bukaev_operator | f        | f           | f             | f          | t           | f              | f
+(2 rows)
+
+     grantee     | table_name  |       privileges       
+-----------------+-------------+------------------------
+ bukaev_observer | clients     | SELECT
+ bukaev_observer | devices     | SELECT
+ bukaev_observer | employees   | SELECT
+ bukaev_observer | order_items | SELECT
+ bukaev_observer | orders      | SELECT
+ bukaev_observer | services    | SELECT
+ bukaev_operator | clients     | SELECT
+ bukaev_operator | devices     | SELECT
+ bukaev_operator | employees   | SELECT
+ bukaev_operator | order_items | INSERT, SELECT, UPDATE
+ bukaev_operator | orders      | INSERT, SELECT, UPDATE
+ bukaev_operator | services    | SELECT
+(12 rows)
+

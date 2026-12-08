@@ -1,0 +1,116 @@
+Резервное копирование и восстановление — 08.12.2026 22:25 UTC+5
+
+$ pg_dump -h localhost -U bukaev_admin -d service_center_bukaev -Fc -f backup/database.dump
+OK, размер: 305959 байт
+
+$ pg_restore --list backup/database.dump | grep -c ';'   (объектов в оглавлении копии)
+70
+
+$ psql -h localhost -U bukaev_admin -d postgres -c "CREATE DATABASE service_center_bukaev_restore WITH TEMPLATE = template0 ENCODING = 'UTF8'"
+CREATE DATABASE
+
+$ pg_restore -h localhost -U bukaev_admin -d service_center_bukaev_restore --exit-on-error backup/database.dump
+pg_restore: завершено без ошибок (код 0)
+
+=== Сверка (tests/03_restore_check.sql) в восстановленной базе service_center_bukaev_restore ===
+SET
+ table_name  | rows  
+-------------+-------
+ clients     |  2020
+ devices     |  3030
+ employees   |     5
+ services    |    10
+ orders      | 10050
+ order_items | 20101
+(6 rows)
+
+ table_name  |         conname          | contype 
+-------------+--------------------------+---------
+ clients     | pk_clients               | p
+ clients     | uq_clients_phone         | u
+ devices     | fk_devices_client        | f
+ devices     | pk_devices               | p
+ devices     | uq_devices_serial        | u
+ employees   | pk_employees             | p
+ order_items | chk_order_items_price    | c
+ order_items | chk_order_items_quantity | c
+ order_items | fk_order_items_order     | f
+ order_items | fk_order_items_service   | f
+ order_items | pk_order_items           | p
+ orders      | chk_orders_actual_date   | c
+ orders      | chk_orders_completed     | c
+ orders      | chk_orders_planned_date  | c
+ orders      | chk_orders_status        | c
+ orders      | fk_orders_device         | f
+ orders      | fk_orders_employee       | f
+ orders      | pk_orders                | p
+ services    | chk_services_price       | c
+ services    | pk_services              | p
+ services    | uq_services_name         | u
+(21 rows)
+
+  tablename  |            indexname            
+-------------+---------------------------------
+ clients     | pk_clients
+ clients     | uq_clients_phone
+ devices     | pk_devices
+ devices     | uq_devices_serial
+ employees   | pk_employees
+ order_items | idx_order_items_order_id
+ order_items | pk_order_items
+ orders      | idx_orders_accepted_date
+ orders      | idx_orders_status_accepted_date
+ orders      | pk_orders
+ services    | pk_services
+ services    | uq_services_name
+(12 rows)
+
+ items_total_sum 
+-----------------
+     57990270.00
+(1 row)
+
+            orders_md5            
+----------------------------------
+ 5470978cc420d41bb33665ca1854b233
+(1 row)
+
+     grantee     | table_name  |       privileges       
+-----------------+-------------+------------------------
+ bukaev_observer | clients     | SELECT
+ bukaev_observer | devices     | SELECT
+ bukaev_observer | employees   | SELECT
+ bukaev_observer | order_items | SELECT
+ bukaev_observer | orders      | SELECT
+ bukaev_observer | services    | SELECT
+ bukaev_operator | clients     | SELECT
+ bukaev_operator | devices     | SELECT
+ bukaev_operator | employees   | SELECT
+ bukaev_operator | order_items | INSERT, SELECT, UPDATE
+ bukaev_operator | orders      | INSERT, SELECT, UPDATE
+ bukaev_operator | services    | SELECT
+(12 rows)
+
+
+=== Сравнение с исходной базой: diff orig.txt restored.txt ===
+20,22c20,24
+<  services    | chk_services_price       | c
+<  services    | pk_services              | p
+<  services    | uq_services_name         | u
+---
+>  order_items | chk_order_items_price    | c
+>  order_items | chk_order_items_quantity | c
+>  order_items | fk_order_items_order     | f
+>  order_items | fk_order_items_service   | f
+>  order_items | pk_order_items           | p
+30,34c32,34
+<  order_items | chk_order_items_price    | c
+<  order_items | chk_order_items_quantity | c
+<  order_items | fk_order_items_order     | f
+<  order_items | fk_order_items_service   | f
+<  order_items | pk_order_items           | p
+---
+>  services    | chk_services_price       | c
+>  services    | pk_services              | p
+>  services    | uq_services_name         | u
+ЕСТЬ РАЗЛИЧИЯ
