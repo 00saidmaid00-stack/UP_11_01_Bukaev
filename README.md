@@ -30,7 +30,7 @@
 UP_11_01_Bukaev/
 ├── README.md                    — это описание
 ├── design/
-│   ├── ER-диаграмма.png         — ER-диаграмма (draw.io)
+│   ├── erd.png                  — ER-диаграмма (draw.io)
 │   └── data_dictionary.md       — словарь данных
 ├── sql/
 │   ├── 01_create_database.sql   — CREATE DATABASE
